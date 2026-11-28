@@ -1,5 +1,6 @@
 import os
 import re
+import json
 import time
 import requests
 
@@ -10,7 +11,7 @@ TOKEN = os.getenv("BOT_TOKEN", "ISI_TOKEN_BOT_ANDA_DI_SINI")
 ADMIN_ID = 8493708698
 QRIS_FILE = "qris.jpg"
 
-BASE_URL = f"https://telegram.org{TOKEN}"
+BASE_URL = f"https://api.telegram.org/bot{TOKEN}"
 
 user_sessions = {}
 
@@ -532,8 +533,7 @@ Apakah data pesanan sudah sesuai?"""
                         user_sessions[chat_id]["step"] = "input_username"
                         send_msg(chat_id, USERNAME_TEXT)
                     elif data == "vps_ya_lanjut":
-                        user_sessions[chat_id]["step"] = "input_username"
-                        send_msg(chat_id, USERNAME_TEXT)
+                        kirim_invoice_payment(chat_id, user_sessions[chat_id])
                     elif data == "menu_panel":
                         user_sessions[chat_id] = {"jenis": "PANEL"}
                         kb = [

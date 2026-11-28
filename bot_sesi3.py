@@ -1,651 +1,599 @@
-import os, time, requests, telebot, threading, random
-from datetime import datetime
-from io import BytesIO
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-import json
 import os
-DATA_FILE = "vps_orders.json"
+import re
+import time
+import requests
 
-def load_data():
-    if not os.path.exists(DATA_FILE):
-        return {}
-    try:
-        with open(DATA_FILE, "r") as f:
-            return json.load(f)
-    except:
-        return {}
+# ==========================================
+# KONFIGURASI UTAMA BOT ZUAN STORE
+# ==========================================
+TOKEN = os.getenv("BOT_TOKEN", "ISI_TOKEN_BOT_ANDA_DI_SINI")
+ADMIN_ID = 8493708698
+QRIS_FILE = "qris.jpg"
 
-def save_data(data):
-    with open(DATA_FILE, "w") as f:
-        json.dump(data, f, indent=2)
-def hapus_pesan(chat_id, message_id):
-    try:
-        bot.delete_message(chat_id, message_id)
-    except:
-        pass
-TOKEN = os.getenv("TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "8493708698"))
-bot = telebot.TeleBot(TOKEN)
+BASE_URL = f"https://telegram.org{TOKEN}"
 
-GROUP_UTAMA = -1004497488934
-GROUP_PROMO = -1003900745031
-GROUP_TESTI = -1004432426937
-GROUP_PAYMENT = -1004257626762
-# === LINK GRUP ZUAN PANEL - UDAH ASLI ===
-LINK_GRUP_UTAMA = "https://t.me/+W3MpouTl421mYWI9"
-LINK_GRUP_PROMO = "https://t.me/+jbxIKw7ic7gyMmQ1"
-LINK_GRUP_PAYMENT = "https://t.me/+QOEOL7iMLWE1YTk1"
-LINK_GRUP_TESTI = "https://t.me/+67DpU4ac2HxiY2U1"
-# === PEMBAYARAN FINAL ===
-NAMA_BISNIS = "DEVELOPER PANEL IN"
-NAMA_REKENING = "MUHAMAD IKHSANDI AKBAR"
-SEABANK_NO = "901242145662"
-BSI_NO = "7342034459"
-GOPAY_NO = "085872257850"
+user_sessions = {}
 
-BANNER_URL = "https://i.ibb.co.com/v4XNy1Jv/IMG-20261109-WA0076.jpg"
-QRIS_STATIS_URL = "https://i.ibb.co.com/HLnGJPGK/qr-ID1026639236524-14-11-26-1794643632-1794643632979.jpg"
-WELCOME_URL = "https://i.ibb.co.com/b5Jx4qPb/IMG-20261114-WA3337.jpg"
-
-# === HARGA PANEL - VERSI BRUTAL 1GB-10GB + UNLI ===
-HARGA = {
-    "1gb": {"nama": "Panel 1GB", "harga": 4000, "desc": "╔════════════════════╗\n  ⚡ PANEL 1GB ⚡\n  ▓ STARTER PACK ▓\n╚════════════════════╝\n\n➤ Start yang paling pas.\n➤ Ringan, ngebut, dan hemat.\n➤ Buat lu yang mau mulai tanpa ribet.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "2gb": {"nama": "Panel 2GB", "harga": 6000, "desc": "╔════════════════════╗\n  🚀 PANEL 2GB 🚀\n  ▓ NEXT LEVEL ▓\n╚════════════════════╝\n\n➤ Naik satu level.\n➤ Lebih lega, lebih stabil.\n➤ Buat yang udah mulai serius.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "3gb": {"nama": "Panel 3GB", "harga": 8000, "desc": "╔════════════════════╗\n  🔥 PANEL 3GB 🔥\n  ▓ RISING STAR ▓\n╚════════════════════╝\n\n➤ Udah bukan coba-coba lagi.\n➤ Performa mulai kerasa beda.\n➤ Smooth buat harian.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "4gb": {"nama": "Panel 4GB", "harga": 10000, "desc": "╔════════════════════╗\n  ★ PANEL 4GB ★\n  ▓ BEST SELLER ▓\n╚════════════════════╝\n\n➤ Sweet spot nya anak server.\n➤ Kenceng, tapi tetep irit.\n➤ Ini yang paling banyak dipilih!\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "5gb": {"nama": "Panel 5GB", "harga": 12000, "desc": "╔════════════════════╗\n  💣 PANEL 5GB 💣\n  ▓ HEAVY DUTY ▓\n╚════════════════════╝\n\n➤ Buat yang ga mau nanggung.\n➤ Ruang lebih besar, loading sat-set.\n➤ Udah siap tempur.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "6gb": {"nama": "Panel 6GB", "harga": 14000, "desc": "╔════════════════════╗\n  ⚔️ PANEL 6GB ⚔️\n  ▓ WAR MACHINE ▓\n╚════════════════════╝\n\n➤ Kelas menengah rasa sultan.\n➤ Libas banyak hal tanpa ngelag.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "7gb": {"nama": "Panel 7GB", "harga": 16000, "desc": "╔════════════════════╗\n  🛡️ PANEL 7GB 🛡️\n  ▓ ELITE CLASS ▓\n╚════════════════════╝\n\n➤ Performa udah solid banget.\n➤ Buat yang butuh power ekstra.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "8gb": {"nama": "Panel 8GB", "harga": 18000, "desc": "╔════════════════════╗\n  💎 PANEL 8GB 💎\n  ▓ PRO SERIES ▓\n╚════════════════════╝\n\n➤ Power udah beda kelas.\n➤ Buat project berat, ini baru enak.\n➤ Udah kaya punya server pribadi.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "9gb": {"nama": "Panel 9GB", "harga": 20000, "desc": "╔════════════════════╗\n  👾 PANEL 9GB 👾\n  ▓ ALMOST GOD ▓\n╚════════════════════╝\n\n➤ Tinggal selangkah lagi ke puncak.\n➤ Semua dilibas, ga ada kata lemot.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "10gb": {"nama": "Panel 10GB", "harga": 22000, "desc": "╔════════════════════╗\n  🔱 PANEL 10GB 🔱\n  ▓ GOD MODE ▓\n╚════════════════════╝\n\n➤ Hampir tanpa batas.\n➤ Performa udah ga masuk akal.\n➤ Udah kaya punya server pribadi.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"},
-    "unli": {"nama": "Panel UNLI", "harga": 25000, "desc": "╔════════════════════════╗\n  👑 PANEL UNLIMITED 👑\n  ▓ NO LIMIT EDITION ▓\n╚════════════════════════╝\n\n➤ Ini kasta tertinggi.\n➤ No limit, no drama.\n➤ Lu bebas mau ngapain aja.\n➤ Raja nya semua panel.\n\n╔═ USERNAME PANEL ═╗\n  ✎ Contoh: zuanpw\n╚══════════════════╝\n👉 Ketik username yang lu mau:"}
-}
-VPS_KATEGORI = {
-    "LOW": {
-        "nama": "Paket VPS Hemat. Garansi 1 Hari",
-        "list": [
-            {"ram": "2GB", "cpu": "2 CPU", "ssd": "60GB SSD", "bw": "3TB BW", "harga": 3000},
-            {"ram": "4GB", "cpu": "2 CPU", "ssd": "80GB SSD", "bw": "4TB BW", "harga": 3000},
-            {"ram": "8GB", "cpu": "4 CPU", "ssd": "160GB SSD", "bw": "5TB BW", "harga": 3000},
-            {"ram": "16GB", "cpu": "2 CPU", "ssd": "50GB SSD", "bw": "4TB BW", "harga": 3000},
-        ]
+VPS_PAKET = {
+    "1": {
+        "nama": "VPS 1GB",
+        "cpu": "1 vCPU",
+        "ram": "1GB DDR4",
+        "storage": "20GB NVMeGen4",
+        "harga": "Rp 30.000",
     },
-    "BASIC": {
-        "nama": "Paket VPS Standar. Garansi 3 Hari",
-        "list": [
-            {"ram": "2GB", "cpu": "2 CPU", "ssd": "60GB SSD", "bw": "3TB BW", "harga": 4000},
-            {"ram": "4GB", "cpu": "2 CPU", "ssd": "80GB SSD", "bw": "4TB BW", "harga": 4000},
-            {"ram": "8GB", "cpu": "4 CPU", "ssd": "160GB SSD", "bw": "5TB BW", "harga": 4000},
-            {"ram": "16GB", "cpu": "2 CPU", "ssd": "50GB SSD", "bw": "4TB BW", "harga": 4000},
-        ]
+    "2": {
+        "nama": "VPS 2GB",
+        "cpu": "1 vCPU",
+        "ram": "2GB DDR4",
+        "storage": "30GB NVMeGen4",
+        "harga": "Rp 40.000",
     },
-    "MEDIUM": {
-        "nama": "Paket VPS Peforma Tinggi. Garansi 5 Hari",
-        "list": [
-            {"ram": "2GB", "cpu": "2 CPU", "ssd": "60GB SSD", "bw": "3TB BW", "harga": 5000},
-            {"ram": "4GB", "cpu": "2 CPU", "ssd": "80GB SSD", "bw": "4TB BW", "harga": 5000},
-            {"ram": "8GB", "cpu": "4 CPU", "ssd": "160GB SSD", "bw": "5TB BW", "harga": 5000},
-            {"ram": "16GB", "cpu": "4 CPU", "ssd": "50GB SSD", "bw": "4TB BW", "harga": 5000},
-        ]
+    "3": {
+        "nama": "VPS 4GB",
+        "cpu": "2 vCPU",
+        "ram": "4GB DDR4",
+        "storage": "60GB NVMeGen4",
+        "harga": "Rp 75.000",
     },
-    "PREMIUM": {
-        "nama": "Paket VPS Peforma Ultra. Garansi 6 Hari",
-        "list": [
-            {"ram": "2GB", "cpu": "2 CPU", "ssd": "60GB SSD", "bw": "3TB BW", "harga": 6000},
-            {"ram": "4GB", "cpu": "2 CPU", "ssd": "80GB SSD", "bw": "4TB BW", "harga": 6000},
-            {"ram": "8GB", "cpu": "4 CPU", "ssd": "160GB SSD", "bw": "5TB BW", "harga": 6000},
-            {"ram": "16GB", "cpu": "2 CPU", "ssd": "50GB SSD", "bw": "4TB BW", "harga": 7000},
-        ]
+    "4": {
+        "nama": "VPS 8GB",
+        "cpu": "4 vCPU",
+        "ram": "8GB DDR4",
+        "storage": "100GB NVMeGen4",
+        "harga": "Rp 130.000",
+    },
+    "5": {
+        "nama": "VPS 12GB",
+        "cpu": "6 vCPU",
+        "ram": "12GB DDR4",
+        "storage": "160GB NVMeGen4",
+        "harga": "Rp 195.000",
+    },
+    "6": {
+        "nama": "VPS 16GB",
+        "cpu": "8 vCPU",
+        "ram": "16GB DDR4",
+        "storage": "200GB NVMeGen4",
+        "harga": "Rp 275.000",
     },
 }
-orders = {}
-orders_by_id = {}
 
-FILE_WELCOME = "udah_welcome.txt"
-udah_welcome = set()
-try:
-    if os.path.exists(FILE_WELCOME):
-        with open(FILE_WELCOME, "r") as f:
-            for line in f:
-                line = line.strip()
-                if line: udah_welcome.add(int(line))
-        print(f"[WELCOME LOAD] {len(udah_welcome)} user udah pernah welcome")
-except Exception as e: print(f"[WELCOME LOAD GAGAL] {e}")
+VPS_LOKASI = {
+    "1": "INDONESIA (140 ms)",
+    "2": "JERMAN (114 ms)",
+    "3": "SINGAPURA (30 ms)",
+}
 
-def simpan_welcome(uid):
-    try:
-        udah_welcome.add(uid)
-        with open(FILE_WELCOME, "a") as f:
-            f.write(f"{uid}\n")
-    except Exception as e: print(f"[SIMPAN WELCOME GAGAL] {e}")
+PANEL_PAKET = {
+    "1gb": {
+        "nama": "PANEL 1GB",
+        "spec": "1GB RAM | 35% CPU | 1GB Disk",
+        "durasi": {
+            "1": {"hari": "1 Hari", "harga": "Rp 1.000"},
+            "2": {"hari": "3 Hari", "harga": "Rp 2.000"},
+            "3": {"hari": "5 Hari", "harga": "Rp 3.000"},
+            "4": {"hari": "7 Hari", "harga": "Rp 4.000"},
+            "5": {"hari": "14 Hari", "harga": "Rp 6.000"},
+            "6": {"hari": "30 Hari", "harga": "Rp 10.000"},
+        },
+    },
+    "2gb": {
+        "nama": "PANEL 2GB",
+        "spec": "2GB RAM | 65% CPU | 2GB Disk",
+        "durasi": {
+            "1": {"hari": "1 Hari", "harga": "Rp 2.000"},
+            "2": {"hari": "3 Hari", "harga": "Rp 3.500"},
+            "3": {"hari": "5 Hari", "harga": "Rp 5.000"},
+            "4": {"hari": "7 Hari", "harga": "Rp 7.000"},
+            "5": {"hari": "14 Hari", "harga": "Rp 10.000"},
+            "6": {"hari": "30 Hari", "harga": "Rp 15.000"},
+        },
+    },
+    "4gb": {
+        "nama": "PANEL 4GB",
+        "spec": "4GB RAM | 100% CPU | 4GB Disk",
+        "durasi": {
+            "1": {"hari": "1 Hari", "harga": "Rp 3.000"},
+            "2": {"hari": "3 Hari", "harga": "Rp 5.000"},
+            "3": {"hari": "5 Hari", "harga": "Rp 7.000"},
+            "4": {"hari": "7 Hari", "harga": "Rp 10.000"},
+            "5": {"hari": "14 Hari", "harga": "Rp 15.000"},
+            "6": {"hari": "30 Hari", "harga": "Rp 25.000"},
+        },
+    },
+    "unli": {
+        "nama": "PANEL UNLIMITED",
+        "spec": "UNLI RAM | UNLI CPU | UNLI Disk",
+        "durasi": {
+            "1": {"hari": "1 Hari", "harga": "Rp 4.000"},
+            "2": {"hari": "3 Hari", "harga": "Rp 6.000"},
+            "3": {"hari": "5 Hari", "harga": "Rp 9.000"},
+            "4": {"hari": "7 Hari", "harga": "Rp 12.000"},
+            "5": {"hari": "14 Hari", "harga": "Rp 18.000"},
+            "6": {"hari": "30 Hari", "harga": "Rp 30.000"},
+        },
+    },
+}
 
-def hapus_pesan_lama(chat_id, message_id):
-    try: bot.delete_message(chat_id, message_id)
-    except: pass
+WELCOME_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+    ㅤㅤㅤㅤ⚡ 「 𝐙𝐔𝐀𝐍 𝐒𝐓𝐎𝐑𝐄 」 ⚡
+  ㅤㅤㅤㅤ𝐂𝐄𝐏𝐀𝐓. 𝐒𝐓𝐀𝐁𝐈𝐋. 𝐓𝐀𝐍𝐏𝐀 𝐑𝐈𝐁𝐄𝐓.
+ㅤㅤㅤ✦ ━━━━━━━━━━━━━━━━━━ ✦
 
-def stiker(chat_id, emoji):
-    try: bot.send_message(chat_id, emoji)
-    except: pass
+ㅤㅤㅤㅤㅤㅤ ㅤ𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎
+ ㅤㅤㅤㅤㅤ✦「 𝐙𝐔𝐀𝐍 𝐒𝐓𝐎𝐑𝐄 」✦ 
 
-def kirim_payment(teks, jangan_kirim_ke=None):
-    targets = [GROUP_PAYMENT]
-    if ADMIN_ID != jangan_kirim_ke:
-        targets.append(ADMIN_ID)
-    for target in targets:
-        try: bot.send_message(target, teks, parse_mode="Markdown")
-        except Exception as e: print(f"[PAYMENT GAGAL] {e}")
+ㅤㅤㅤㅤㅤ「 𝚃𝚎𝚛𝚒𝚖𝚊 𝚔𝚊𝚜𝚒𝚑 𝚋𝚊𝚗𝚢𝚊𝚔 」 
+│𝚞𝚍𝚊𝚑 𝚖𝚊𝚖𝚙𝚒𝚛 𝚍𝚊𝚗 𝚙𝚎𝚛𝚌𝚊𝚢𝚊 𝚜𝚊𝚖𝚊 𝚔𝚊𝚖𝚒  
+│𝙳𝚒 𝚜𝚒𝚗𝚒 𝚔𝚊𝚔𝚊𝚔 𝚗𝚐𝚐𝚊𝚔 𝚌𝚞𝚖𝚊 𝚋𝚎𝚕𝚒 𝚙𝚛𝚘𝚍𝚞𝚔, 
+│𝚝𝚊𝚙𝚒 𝚔𝚊𝚔𝚊𝚔 𝚓𝚞𝚐𝚊 𝚍𝚊𝚙𝚎𝚝  ㅤ
+│𝙺𝙴𝙽𝚈𝙰𝙼𝙰𝙽𝙰𝙽 𝚍𝚊𝚗 𝙺𝙴𝙰𝙼𝙰𝙽𝙰𝙽.
 
-def kirim_promo(teks, foto=None):
-    for gid in [GROUP_UTAMA, GROUP_PROMO]:
-        try:
-            if foto:
-                img = requests.get(foto, timeout=20).content
-                bot.send_photo(gid, BytesIO(img), caption=teks, parse_mode="Markdown")
-            else: bot.send_message(gid, teks, parse_mode="Markdown")
-        except Exception as e: print(f"[PROMO GAGAL] {e}")
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+ㅤㅤㅤ𝐊𝐄𝐔𝐍𝐆𝐆𝐔𝐋𝐀𝐍 𝐁𝐄𝐋𝐈 𝐃𝐈 𝐊𝐀𝐌𝐈
 
-def kirim_link_grup(chat_id):
-    teks = (
-        f"🎉 *MAKASIH UDAH ORDER DI ZUAN PANEL!* 🎉\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"Biar kakak gak ketinggalan info, yuk gabung semua grup kita! 👇\n\n"
-        f"👑 *GRUP UTAMA - ZUAN PANEL*\n"
-        f"Tempat ngobrol, tanya-tanya, & info restock!\n"
-        f"👉 {LINK_GRUP_UTAMA}\n\n"
-        f"⭐ *GRUP TESTIMONI*\n"
-        f"Bukti orderan pelanggan lain, asli no settingan!\n"
-        f"👉 {LINK_GRUP_TESTI}\n\n"
-        f"🔥 *GRUP BEBAS PROMOSI*\n"
-        f"Promo tiap hari, harga miring, gas cepet-cepetan!\n"
-        f"👉 {LINK_GRUP_PROMO}\n\n"
-        f"💳 *GRUP PAYMENT / INFO PEMBAYARAN*\n"
-        f"Info pembayaran & bukti TF yang udah ACC!\n"
-        f"👉 {LINK_GRUP_PAYMENT}\n\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"Jangan lupa join semua ya kak, biar gak ketinggalan promo 5GB cuma 15K! 🤍"
-    )
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("👑  Gabung Grup Utama", url=LINK_GRUP_UTAMA))
-    markup.add(InlineKeyboardButton("⭐  Liat Testimoni", url=LINK_GRUP_TESTI))
-    markup.add(InlineKeyboardButton("🔥  Grup Bebas Promosi", url=LINK_GRUP_PROMO))
-    markup.add(InlineKeyboardButton("💳  Grup Payment", url=LINK_GRUP_PAYMENT))
-    try:
-        bot.send_message(chat_id, teks, parse_mode="Markdown", reply_markup=markup)
-    except Exception as e:
-        print(f"[LINK GRUP GAGAL] {e}")
-        
-def kirim_welcome_testi(user):
-    if user.is_bot:
-        return
-    if user.id in udah_welcome: return
-    try:
-        uname = f"@{user.username}" if user.username else "-"
-        nama = user.first_name or "Pelanggan Baru"
-        waktu = datetime.now().strftime("%H:%M, %d/%m/%y")
-        total_baru = len(udah_welcome) + 1
-        if total_baru < 20: target = 20
-        elif total_baru < 50: target = 50
-        elif total_baru < 100: target = 100
-        else: target = total_baru + 50
-        sisa = target - total_baru
-        persen = int(total_baru / target * 10)
-        bar = "█" * persen + "░" * (10 - persen)
-        caption_testi = f"👑 *PELANGGAN BARU DATANG* 👑\n━━━━━━━━━━━━━━━━━━\n✨ Selamat datang, *{nama}*! ✨\nWelcome to *ZUAN PANEL* — tempatnya panel premium.\n\n╭ ─── *INFO PELANGGAN* ─── ╮\n│ 👤 Username : {uname}\n│ 🆔 ID : `{user.id}`\n│ ⏰ Start : {waktu}\n╰ ───────────────── ╯\n\nRestock • Promo • Harga • Stock • Panel • Auto Order\n\nSemoga betah ya kak, jangan lupa order, gas! 🔥"
-        caption_utama = f"👑 *PELANGGAN BARU DATANG* 👑\n━━━━━━━━━━━━━━━━━━\n✨ Selamat datang, *{nama}*! ✨\nWelcome to *ZUAN PANEL* — tempatnya panel premium.\n\n╭ ─── *INFO PELANGGAN* ─── ╮\n│ 👤 Username : {uname}\n│ 🆔 ID : `{user.id}`\n│ ⏰ Start : {waktu}\n╰ ───────────────── ╯\n\n╔ ═══ *TOTAL PELANGGAN BARU* ═══ ╗\n║  👥  *{total_baru} PELANGGAN*  udah join!  ║\n╚ ═══════════════════════ ╝\n\n📊 *MENUJU {target} PELANGGAN*\n[{bar}] {total_baru}/{target}\nKurang {sisa} lagi, gas ramein! 🔥\n\n━━━━━━━━━━━━━━━━━━\n🎁 *BONUS MEMBER BARU*\n│ • Garansi Full — Kalo ada apa-apa, diganti baru!\n│ • Support 24 Jam — Admin fast respon!\n│ • Proses Otomatis — Tidak perlu menunggu lama!\n━━━━━━━━━━━━━━━━━━\n🔥 *PALING LARIS HARI INI*\n│ ⭐ Panel 5GB — Rp 15.000 aja!\n│ 💎 Panel UNLI — Rp 50.000, bebas puas-puasin!\n━━━━━━━━━━━━━━━━━━\n⭐⭐⭐⭐⭐  *5.0 / 5.0* — 100% Pelanggan Puas!\n📦 Stok : *READY* — Langsung gas order!\n\n👑 Yuk jadi pelanggan ke-*{total_baru + 1}* selanjutnya!\nSemoga betah ya kak *{nama}*, jangan lupa order! 🤍"
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🚀  START JUGA — GAS ORDER!", url="https://t.me/Auto_orderpanelbaru_bot?start=start"))
-        for gid, caption, nama_grup in [(GROUP_TESTI, caption_testi, "TESTI"), (GROUP_UTAMA, caption_utama, "UTAMA")]:
-            try:
-                img = requests.get(WELCOME_URL, timeout=20).content
-                bot.send_photo(gid, BytesIO(img), caption=caption, parse_mode="Markdown", reply_markup=markup)
-            except:
-                try: bot.send_message(gid, caption, parse_mode="Markdown", reply_markup=markup)
-                except: pass
-        simpan_welcome(user.id)
-    except Exception as e: print(f"[WELCOME GAGAL] {e}")
+1.ㅤㅤㅤㅤㅤ⚡ 𝐒𝐏𝐄𝐄𝐃 𝐍𝐆𝐄𝐁𝐔𝐓
+ꜱᴇʀᴠᴇʀ ᴋᴀᴍɪ ᴍᴇᴍᴀᴋᴀɪ ɴᴠᴍᴇ ɢᴇɴ4 + 1ɢʙᴘꜱ.
+ᴅɪᴊᴀᴍɪɴ ɴɢᴇʙᴜᴛ, ᴀɴᴛɪ ʟᴇᴍᴏᴛ, 
+ᴀɴᴛɪ ɴɢᴇʟᴀɢ ʙᴜᴀᴛ ʙᴏᴛ, ᴡᴇʙ, ᴀᴛᴀᴜ ɢᴀᴍᴇ
 
-@bot.message_handler(commands=['cekgrup'])
-def cek_grup(message):
-    bot.send_message(message.chat.id, "⏳ Lagi ngetes 4 grup dulu ya bang, tunggu 5 detik...", parse_mode="Markdown")
-    hasil = []
-    for gid, nama in [(GROUP_UTAMA, "GRUP UTAMA"), (GROUP_PROMO, "GRUP PROMO"), (GROUP_TESTI, "GRUP TESTI"), (GROUP_PAYMENT, "GRUP PAYMENT")]:
-        try:
-            bot.send_message(gid, f"✅ TES BERHASIL!\nGrup {nama} udah kehubung!", parse_mode="Markdown")
-            hasil.append(f"✅ {nama} — BERHASIL")
-        except Exception as e: hasil.append(f"❌ {nama} — GAGAL")
-    bot.send_message(message.chat.id, "📊 *HASIL TES 4 GRUP*\n━━━━━━━━━━━━━━━━━━\n" + "\n".join(hasil), parse_mode="Markdown")
+2.ㅤㅤ🛡️ 𝐀𝐍𝐓𝐈 𝐃𝐎𝐖𝐍 - 𝐔𝐏𝐓𝐈𝐌𝐄 𝟗𝟗.𝟗%
+ꜱᴇʀᴠᴇʀ ᴋᴀᴍɪ ᴅɪᴘᴀɴᴛᴀᴜ 24 ᴊᴀᴍ ɴᴏɴꜱᴛᴏᴘ.
+ᴋᴀᴋᴀᴋ ʙɪꜱᴀ ᴛɪᴅᴜʀ ᴛᴇɴᴀɴɢ, 
+ꜱᴇʀᴠᴇʀ ᴛᴇᴛᴀᴘ ᴊᴀʟᴀɴ ꜱᴛᴀʙɪʟ.
 
-@bot.message_handler(commands=['id'])
-def cek_id(message):
-    bot.send_message(message.chat.id, f"ID chat ini : `{message.chat.id}`\nID lu : `{message.from_user.id}`", parse_mode="Markdown")
+3.ㅤㅤㅤㅤㅤ🕹️ 𝐅𝐔𝐋𝐋 𝐊𝐎𝐍𝐓𝐑𝐎𝐋
+ᴋᴀᴋᴀᴋ ʙᴇʙᴀꜱ ɪɴꜱᴛᴀʟʟ ᴀᴘᴀ ᴀᴊᴀ, 
+ʙᴇʙᴀꜱ ᴀᴛᴜʀ ꜱᴇꜱᴜᴋᴀ ʜᴀᴛɪ.
+ɪɴɪ ꜱᴇʀᴠᴇʀ ᴀɴᴅᴀ ʏᴀɴɢ ᴘᴜɴʏᴀ ᴋᴇɴᴅᴀʟɪ ᴘᴇɴᴜʜ.
 
-@bot.message_handler(commands=['total'])
-def cek_total(message):
-    if message.from_user.id != ADMIN_ID: return
-    bot.send_message(message.chat.id, f"👥 *TOTAL PELANGGAN BARU*\n━━━━━━━━━━━━━━━━━━\nTotal yang udah pernah /start : *{len(udah_welcome)} orang*\n━━━━━━━━━━━━━━━━━━\nMakin rame bang! 🔥", parse_mode="Markdown")
+4.ㅤ👨‍💼 𝐀𝐃𝐌𝐈𝐍 𝐅𝐀𝐒𝐓 𝐑𝐄𝐒𝐏𝐎𝐍 𝟐𝟒 𝐉𝐀𝐌
+ɴɢɢᴀᴋ ᴀᴅᴀ ᴄᴇʀɪᴛᴀ ᴋᴀᴋᴀᴋ ᴅɪᴛɪᴅᴜʀɪɴ ᴀᴅᴍɪɴ.
+ᴄʜᴀᴛ ᴅɪʙᴀʟᴀꜱ 1-5 ᴍᴇɴɪᴛ, 
+ᴅɪʙᴀɴᴛᴜ ꜱᴀᴍᴘᴀɪ ʙᴇʀᴇꜱ.
 
-@bot.message_handler(commands=['start'])
-def start(message):
-    kirim_welcome_testi(message.from_user)
-    nama = message.from_user.first_name or "Kak"
-    stiker(message.chat.id, "👑")
-    caption = f"""╔══════════════════╗
-  ✨ 𝕎𝔼𝕃ℂ𝕆𝕄𝔼 𝕋𝕆 ✨
-╚══════════════════╝
+5.ㅤㅤㅤㅤ💎 𝐅𝐔𝐋𝐋 𝐆𝐀𝐑𝐀𝐍𝐒𝐈
+ᴋᴀʟᴀᴜ ꜱᴇʀᴠᴇʀ ᴅᴏᴡɴ ᴛᴀɴᴘᴀ ꜱᴇʙᴀʙ, ᴋᴀᴍɪ ɢᴀɴᴛɪ!
+ᴋᴀᴋᴀᴋ ɴɢɢᴀᴋ ᴀᴋᴀɴ ʀᴜɢɪ ꜱᴇᴘᴇꜱᴇʀᴘᴜɴ.
 
-ℤU𝔸ℕ ℙ𝔸ℕ𝔼𝕃
-𝔸U𝕋𝕆 𝕆ℝ𝔻𝔼ℝ 𝟚𝟜 𝕁𝔸𝕄
-━━━━━━━━━━━━━━━━━━
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
 
-👋 ℍ𝕒𝕝𝕠, {nama}!
-𝕊𝕖𝕝𝕒𝕞𝕒𝕥 𝕕𝕒𝕥𝕒𝕟𝕘 𝕕𝕚 ℤU𝔸ℕ ℙ𝔸ℕ𝔼𝕃 🤍
+ㅤㅤㅤㅤ🔥 𝙿𝚁𝙾𝙼𝙾 𝙷𝙰𝚁𝙸 𝙸𝙽𝙸 🔥
+ㅤㅤ𝙱𝚎𝚕𝚒 𝚅𝙿𝚂 𝟸 𝙶𝙱 𝚔𝚎 𝚊𝚝𝚊𝚜 :
+➤ㅤ𝙶𝚁𝙰𝚃𝙸𝚂 𝚂𝚎𝚝𝚞𝚙 𝚅𝙿𝚂 𝚜𝚊𝚖𝚙𝚎 𝚂𝚎𝚕𝚎𝚜𝚊𝚒!
+➤ㅤ𝙶𝚁𝙰𝚃𝙸𝚂 𝙿𝚊𝚗𝚎𝚕 𝙿𝚝𝚎𝚛𝚘𝚍𝚊𝚌𝚝𝚢𝚕!
 
-𝔻𝕚𝕤𝕚𝕟𝕚 𝕤𝕖𝕞𝕦𝕒 𝕤𝕖𝕣𝕓𝕒 𝕠𝕥𝕠𝕞𝕒𝕥𝕚𝕤,
-𝕛𝕒𝕕𝕚 𝕜𝕒𝕜𝕒𝕜 𝕥𝕚𝕕𝕒𝕜 𝕡𝕖𝕣𝕝𝕦 𝕞𝕖𝕟𝕦𝕟𝕘𝕘𝕦 𝕝𝕒𝕞𝕒.
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
 
-━━━━━━━━━━━━━━━━━━
-👑 𝕆𝕨𝕟𝕖𝕣 : @ShanXPLD
-🤖 𝔹𝕠𝕥 : 𝔸U𝕋𝕆 𝕆ℝ𝔻𝔼ℝ 𝟚𝟜 𝕁𝔸𝕄
-💎 𝔾𝕒𝕣𝕒𝕟𝕤𝕚 : 𝔽U𝕃𝕃 𝔾𝕒𝕣𝕒𝕟𝕤𝕚
-━━━━━━━━━━━━━━━━━━
+| Mau order yang mana nih ?
+| Langsung klik aja di bawah, 
+| jangan sampe kehabisan slotnya
 
-𝕐𝕦𝕜 𝕡𝕚𝕝𝕚𝕙 𝕞𝕖𝕟𝕦 𝕕𝕚𝕓𝕒𝕨𝕒𝕙,
-𝕜𝕒𝕜𝕒𝕜 𝕞𝕒𝕦 𝕠𝕣𝕕𝕖𝕣 𝕪𝕒𝕟𝕘 𝕞𝕒𝕟𝕒? 👇"""
-    markup = InlineKeyboardMarkup(row_width=2)
-    markup.add(InlineKeyboardButton("🛒  Order Panel", callback_data="menu_order"), InlineKeyboardButton("💳  Top Up Saldo", callback_data="menu_topup"))
-    markup.add(InlineKeyboardButton("📦  Cek Stok", callback_data="menu_stok"), InlineKeyboardButton("💬  Hubungi Admin", url="https://t.me/zuanww"))
-    markup.add(InlineKeyboardButton("🌐  Kunjungi Website", url="https://zuanpanel.web.id"))
-    markup.add(InlineKeyboardButton("🖥 Order VPS Peforma Ultra", callback_data="menu_vps"))
-    try:
-        img = requests.get(BANNER_URL, timeout=20).content
-        bot.send_photo(message.chat.id, BytesIO(img), caption=caption, parse_mode="Markdown", reply_markup=markup)
-    except: bot.send_message(message.chat.id, caption, parse_mode="Markdown", reply_markup=markup)
-        
-@bot.callback_query_handler(func=lambda c: c.data == "menu_order")
-def menu_order(call):
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    caption = f"🛒 *Katalog Panel Kami* 💎\n━━━━━━━━━━━━━━━━━━\nPilih aja kak, semua udah termasuk garansi & support penuh kok.\nTidak usah bingung, tinggal klik aja yang kakak suka 👇"
-    markup = InlineKeyboardMarkup()
-    for key, val in HARGA.items():
-        markup.add(InlineKeyboardButton(f"✦ {val['nama']}  —  Rp {val['harga']:,}".replace(",", "."), callback_data=f"order_{key}"))
-    markup.add(InlineKeyboardButton("‹  Kembali", callback_data="back_start"))
-    bot.send_message(call.message.chat.id, caption, parse_mode="Markdown", reply_markup=markup)
-    bot.answer_callback_query(call.id)
+ㅤㅤ「ㅤ𝐒𝐚𝐥𝐚𝐦 𝐬𝐮𝐤𝐬𝐞𝐬 𝐝𝐚𝐫𝐢 𝐙𝐔𝐀𝐍 𝐒𝐓𝐎𝐑𝐄ㅤ」
 
-@bot.callback_query_handler(func=lambda c: c.data == "back_start")
-def back_start(call):
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    start(call.message)
-    bot.answer_callback_query(call.id)
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith("order_"))
-def handle_order(call):
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    key = call.data.replace("order_", "")
-    paket = HARGA.get(key)
-    if not paket: return
-    orders[call.from_user.id] = {"step": "username", "paket": key, "paket_nama": paket["nama"], "harga": paket["harga"]}
-    bot.send_message(call.message.chat.id, f"✦ *{paket['nama']}* ✦\n\nWihh pilihan bagus kak! 😍\n{paket['desc']}\n\nBoleh spill *Username Panel* yang kakak mau?\nContohnya kayak gini : `zuanww`", parse_mode="Markdown")
-    bot.answer_callback_query(call.id)
+ㅤㅤㅤㅤ✨ 𝐆𝐀𝐒 𝐎𝐑𝐃𝐄𝐑 𝐒𝐄𝐊𝐀𝐑𝐀𝐍𝐆 ✨"""
 
-@bot.message_handler(func=lambda m: m.content_type == 'text' and m.from_user.id in orders and orders[m.from_user.id].get("step") in ["username", "email"])
-def handle_input(message):
-    uid = message.from_user.id
-    data = orders[uid]
-    text = message.text.strip()
-    if data["step"] == "username":
-        data["username_panel"] = text
-        data["step"] = "email"
-        bot.send_message(message.chat.id, f"Oke, username *`{text}`* sudah kami amankan nih 🤍\n\nTerakhir, boleh minta *Email* kakak?\nContoh : `email@gmail.com`", parse_mode="Markdown")
-        return
-    if data["step"] == "email":
-        data["email"] = text
-        data["step"] = "bayar"
-        order_id = f"INV-ZUAN-{int(time.time())}-{uid}"
-        data["order_id"] = order_id
-        orders_by_id[order_id] = data
-        caption = (
-            f"🧾 *Invoice Pembayaran*\n*ZUAN PANEL* 💎\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"📦 Produk : {data['paket_nama']}\n"
-            f"👤 Username : `{data['username_panel']}`\n"
-            f"🆔 Order ID : `{order_id}`\n"
-            f"💰 Total : Rp {data['harga']:,}".replace(",", ".") + "\n"
-            f"━━━━━━━━━━━━━━━━━━\n\n"
-            f"💳 *PILIH METODE PEMBAYARAN:*\n\n"
-            f"1️⃣ *QRIS DANA BISNIS - Scan diatas*\n"
-            f"Atas Nama : {NAMA_BISNIS}\n"
-            f"(a.n {NAMA_REKENING})\n\n"
-            f"2️⃣ *SEABANK*\n"
-            f"🏦 No Rek : `{SEABANK_NO}`\n"
-            f"Atas Nama : {NAMA_REKENING}\n\n"
-            f"3️⃣ *BSI (Bank Syariah Indonesia)*\n"
-            f"🏦 No Rek : `{BSI_NO}`\n"
-            f"Atas Nama : {NAMA_REKENING}\n\n"
-            f"4️⃣ *GOPAY*\n"
-            f"📱 No : `{GOPAY_NO}`\n"
-            f"Atas Nama : {NAMA_REKENING}\n\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
-            f"⚠️ *PENTING!*\n"
-            f"Pastikan atas nama *{NAMA_BISNIS}* / *{NAMA_REKENING}* ya kak, jangan TF ke nama lain!\n"
-            f"Abis TF, klik tombol *Saya Sudah Bayar* dibawah, terus kirim foto buktinya 🤍"
-        )
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("✅  Saya Sudah Bayar", callback_data=f"bayar_{order_id}"))
-        markup.add(InlineKeyboardButton("🔍  Cek Status Pembayaran", callback_data=f"cek_{order_id}"))
-        markup.add(InlineKeyboardButton("✕  Batalkan Pesanan", callback_data=f"batal_{order_id}"))
-        try:
-            img = requests.get(QRIS_STATIS_URL, timeout=20).content
-            bot.send_photo(message.chat.id, BytesIO(img), caption=caption, parse_mode="Markdown", reply_markup=markup)
-        except: bot.send_message(message.chat.id, caption, parse_mode="Markdown", reply_markup=markup)
-        uname = f"@{message.from_user.username}" if message.from_user.username else message.from_user.first_name
-        kirim_payment(f"🔔 *PESANAN BARU MASUK!* 🔔\n━━━━━━━━━━━━━━━━━━\n👤 Customer : {uname}\n📦 Paket : {data['paket_nama']}\n👤 Username Panel : `{data['username_panel']}`\n📧 Email : `{data['email']}`\n💰 Total : Rp {data['harga']:,}".replace(",", ".") + f"\n⏳ Status : Menunggu Pembayaran\n🆔 Order ID : `{order_id}`\n━━━━━━━━━━━━━━━━━━\n\nAda orderan baru @zuanww, siap-siap cek mutasi! 🔥", jangan_kirim_ke=message.from_user.id)
+VPS_LIST_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤ⚡ 𝐙𝐔𝐀𝐍 𝐒𝐓𝐎𝐑𝐄 - 𝐕𝐏𝐒 𝐌𝐔𝐑𝐀𝐇 ⚡
+  ㅤㅤ  𝙽𝚅𝙼𝚎 𝙶𝚎𝚗𝟺 | 𝙺𝚅𝙼 | 𝙵𝚞𝚕𝚕 𝚁𝚘𝚘𝚝
+  ㅤㅤ  𝙰𝚔𝚝𝚒𝚏 𝟷-𝟸 𝙼𝚎𝚗𝚒𝚝. 𝚃𝚊𝚗𝚙𝚊 𝚁𝚒𝚋𝚎𝚝.
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
 
-# === CEK FOTO BUKTI - WAJIB DICEK DULU, GAK ADA CAPTION PUN TETEP DICEK ===
-@bot.message_handler(content_types=['photo'])
-def handle_bukti_tf(message):
-    uid = message.from_user.id
-    data = orders.get(uid)
-    if not data or data.get("step") != "nunggu_bukti":
-        bot.send_message(message.chat.id, "❌ Gak ada pesanan yang lagi nunggu bukti ya kak. Silahkan order dulu via /start")
-        return
-    order_id = data.get("order_id")
-    if not order_id: return
-    foto_id = message.photo[-1].file_id
-    data["foto_bukti_id"] = foto_id
-    data["uname_tele"] = f"@{message.from_user.username}" if message.from_user.username else message.from_user.first_name
-    data["nama_pelanggan"] = message.from_user.first_name or "-"
-    data["user_chat_id"] = uid
-    # Tahan dulu, belum dianggap bayar!
-    data["step"] = "menunggu_verifikasi"
-    data["bukti_terkirim"] = False
-    orders_by_id[order_id] = data
-    # Kasih tau pelanggan: bukti lagi dicek, jangan nanya-nanya lagi
-    bot.send_message(message.chat.id, f"Makasih kak fotonya udah masuk! 🙏\n\nBukti TF kakak lagi kami cek dulu ya, kami liat foto nya, kami cocokin nama + nominalnya.\n\nKalo udah bener transfer ke *{NAMA_BISNIS}* / *{NAMA_REKENING}*, langsung kami proses!\nTunggu sebentar ya kak, paling 1-2 menit! ✨", parse_mode="Markdown")
-    # Kirim ke admin + grup payment dengan tombol verifikasi
-    caption_bukti = (
-        f"🔍 *CEK BUKTI TF - BELUM ACC!* 🔍\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"👤 Customer : {data['uname_tele']}\n"
-        f"👤 Nama : {data['nama_pelanggan']}\n"
-        f"🆔 ID Telegram : `{uid}`\n"
-        f"📦 Paket : {data['paket_nama']}\n"
-        f"👤 Username Panel : `{data.get('username_panel','-')}`\n"
-        f"📧 Email : `{data.get('email','-')}`\n"
-        f"💰 Total Harus : Rp {data['harga']:,}".replace(",", ".") + f"\n"
-        f"🆔 Order ID : `{order_id}`\n"
-        f"━━━━━━━━━━━━━━━━━━\n\n"
-        f"⚠️ *CEK DULU BANG SEBELUM ACC:*\n"
-        f"1. Nama di foto = *{NAMA_BISNIS}* / *{NAMA_REKENING}* ?\n"
-        f"2. Nominalnya pas Rp {data['harga']:,} ?\n"
-        f"3. Fotonya jelas, gak editan / gak blur ?\n\n"
-        f"Kalo udah bener semua, klik ✅ VALID\n"
-        f"Kalo namanya beda / nominal salah / editan, klik ❌ TOLAK"
-    )
-    markup_verif = InlineKeyboardMarkup()
-    markup_verif.add(InlineKeyboardButton("✅  VALID - Nama Cocok, Gas!", callback_data=f"acc_{order_id}"))
-    markup_verif.add(InlineKeyboardButton("❌  TOLAK - Nama Salah", callback_data=f"tolak_{order_id}"))
-    for target in [GROUP_PAYMENT, ADMIN_ID]:
-        try:
-            if target == ADMIN_ID and uid == ADMIN_ID: continue
-            bot.send_photo(target, foto_id, caption=caption_bukti, parse_mode="Markdown", reply_markup=markup_verif)
-        except Exception as e: print(f"[BUKTI GAGAL KE {target}] {e}")
+  ┌─► 1 - VPS 1GB -> Rp 30.000/Bln
+  │     ├─► CPU     -> 1 vCPU
+  │     ├─► RAM     -> 1GB DDR4
+  │     └─► STORAGE -> 20GB NVMeGen4
+  │
+  ├─► 2 - VPS 2GB -> Rp 40.000/Bln
+  │     ├─► CPU     -> 1 vCPU
+  │     ├─► RAM     -> 2GB DDR4
+  │     └─► STORAGE -> 30GB NVMeGen4
+  │
+  ├─► 3 - VPS 4GB -> Rp 75.000/Bln
+  │     ├─► CPU     -> 2 vCPU
+  │     ├─► RAM     -> 4GB DDR4
+  │     └─► STORAGE -> 60GB NVMeGen4
+  │
+  ├─► 4 - VPS 8GB -> Rp 130.000/Bln
+  │     ├─► CPU     -> 4 vCPU
+  │     ├─► RAM     -> 8GB DDR4
+  │     └─► STORAGE -> 100GB NVMeGen4
+  │
+  ├─► 5 - VPS 12GB -> Rp 195.000/Bln
+  │     ├─► CPU     -> 6 vCPU
+  │     ├─► RAM     -> 12GB DDR4
+  │     └─► STORAGE -> 160GB NVMeGen4
+  │
+  └─► 6 - VPS 16GB -> Rp 275.000/Bln
+        ├─► CPU     -> 8 vCPU
+        ├─► RAM     -> 16GB DDR4
+        └─► STORAGE -> 200GB NVMeGen4
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦  
 
-# === ADMIN KLIK VALID / TOLAK ===
-@bot.callback_query_handler(func=lambda c: c.data.startswith("acc_") or c.data.startswith("tolak_"))
-def handle_verif_admin(call):
-    if call.from_user.id != ADMIN_ID:
-        bot.answer_callback_query(call.id, "Cuma admin yang bisa ACC ya bang!", show_alert=True)
-        return
-    is_acc = call.data.startswith("acc_")
-    order_id = call.data.replace("acc_", "").replace("tolak_", "")
-    data = orders_by_id.get(order_id)
-    if not data:
-        bot.answer_callback_query(call.id, "Pesanan tidak ditemukan."); return
-    user_chat_id = data.get("user_chat_id")
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    if is_acc:
-        # === VALID - LANJUTIN ===
-        data["bukti_terkirim"] = True
-        data["step"] = "bukti_dikirim"
-        orders_by_id[order_id] = data
-        if user_chat_id in orders:
-            orders[user_chat_id] = data
-        bot.answer_callback_query(call.id, "ACC! Pelanggan dilanjutin!")
-        bot.send_message(call.message.chat.id, f"✅ Order {order_id} udah di-ACC! Pelanggan udah dikasih tau buat lanjut!")
-        if user_chat_id:
-            bot.send_message(user_chat_id, f"Alhamdulillah, makasih ya kak! ✅\n\nBukti transfer kakak udah kami cek, udah bener transfer ke *{NAMA_BISNIS}* / *{NAMA_REKENING}*! 🎉\n\nPanelnya langsung kami buatin ya, tunggu sebentar! 🙏✨", parse_mode="Markdown")
-            kirim_link_grup(user_chat_id)
-            markup_izin = InlineKeyboardMarkup()
-            markup_izin.add(InlineKeyboardButton("✅  Boleh, Gas! Jadiin Testi", callback_data=f"izin_ya_{order_id}"))
-            markup_izin.add(InlineKeyboardButton("❌  Jangan, Privasi Kak", callback_data=f"izin_tidak_{order_id}"))
-            bot.send_message(user_chat_id, f"Sebelum itu, kami mau izin dulu nih kak 🙏\n\n*📸 Boleh kah bukti TF kakak ini kami jadikan testimoni di grup?*\n\nBiar pelanggan lain makin yakin kalau *ZUAN PANEL* itu asli & amanah! 🔥\n\nTenang saja kak, kalau kakak tidak berkenan, kami *TIDAK AKAN* menyebarkannya kok, privasi kakak nomor 1! 🤍", parse_mode="Markdown", reply_markup=markup_izin)
+🚨 𝐍𝐎𝐓𝐄 : 𝙷𝚊𝚛𝚐𝚊 𝚈𝚊𝚗𝚐 𝚂𝚞𝚍𝚊𝚑 𝚃𝚎𝚛𝚝𝚎𝚛𝚊 
+𝚍𝚒𝚊𝚝𝚊𝚜 𝙸𝚝𝚞 𝚂𝚞𝚍𝚊𝚑 𝚃𝚎𝚛𝚖𝚊𝚜𝚞𝚔 1 𝙰𝚔𝚞𝚗 𝚅𝙿𝚂 
+𝙿𝚛𝚒𝚋𝚊𝚍𝚒, 𝙱𝚞𝚔𝚊𝚗 𝚂𝚎𝚛𝚟𝚎𝚛 𝚅𝙿𝚂 𝚂𝚊𝚓𝚊 
+𝙷𝚊𝚛𝚊𝚙 𝙳𝚒𝚋𝚊𝚌𝚊 𝚃𝚎𝚛𝚕𝚎𝚋𝚒𝚑 𝙳𝚊𝚑𝚞𝚕𝚞 
+𝚂𝚎𝚋𝚎𝚕𝚞𝚖 𝙼𝚎𝚖𝚋𝚎𝚕𝚒
+
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+ㅤㅤㅤㅤ𝐊𝐥𝐢𝐤 𝐩𝐚𝐤𝐞𝐭 𝐧𝐲𝐚 𝐝𝐢 𝐛𝐚𝐰𝐚𝐡 👇"""
+
+LOKASI_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤㅤㅤㅤ🌍 𝐋𝐎𝐊𝐀𝐒𝐈 𝐒𝐄𝐑𝐕𝐄𝐑 🌍
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+      📍 Lokasi ngaruh ke PING !
+         Makin deket, makin ngebut!
+
+  ╭─► [1] 𝐈𝐍𝐃𝐎𝐍𝐄𝐒𝐈𝐀  — 140 ms
+  │     ├─➤ REKOMENDASI | Paling Stabil
+  │     ╰─➤ Cocok Buat Bot / Web
+  │
+  ├─► [2] 𝐉𝐄𝐑𝐌𝐀𝐍    — 114 ms
+  │     ├─➤ REKOMENDASI | Paling Enak
+  │     ╰─➤ PING SEDANG, Buat Game / Bot
+  │
+  ╰─► [3] 𝐒𝐈𝐍𝐆𝐀𝐏𝐔𝐑𝐀 — 30 ms
+        ├─➤ STABIL | Buat Asia
+        ╰─➤ Alternatif Paling Aman
+
+ㅤㅤㅤㅤㅤKlik lokasi nya 👇"""
+
+OS_TEXT = """✦ ━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤㅤ🖥️ 𝐒𝐈𝐒𝐓𝐄𝐌 𝐎𝐏𝐄𝐑𝐀𝐒𝐈 🖥️
+✦━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  ▸ 𝐔𝐁𝐔𝐍𝐓𝐔
+    Paling mudah. Cocok buat pemula.
+
+  ▸ 𝐃𝐄𝐁𝐈𝐀𝐍
+    Paling stabil. Favorit pro.
+
+  ▸ 𝐀𝐋𝐌𝐀𝐋𝐈𝐍𝐔𝐗
+    Rasa enterprise. Tetap ringan.
+
+  ▸ 𝐑𝐎𝐂𝐊𝐘𝐋𝐈𝐍𝐔𝐗
+    Kuat dan bisa diandalkan.
+
+ㅤㅤㅤㅤㅤKlik OS nya di bawah 👇"""
+
+PANEL_LIST_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤ🔥 𝐙𝐔𝐀𝐍 𝐒𝐓𝐎𝐑𝐄 - 𝐏𝐀𝐍𝐄𝐋 𝐏𝐓𝐄𝐑𝐎 🔥
+  ㅤㅤ  𝙰𝚗𝚝𝚒 𝙳𝙳𝚘𝚂 | 𝙽𝚅𝙼𝚎 𝙶𝚎𝚗𝟺 | 𝟸𝟺 𝙹𝚊𝚖
+  ㅤㅤ  𝚂𝚞𝚙𝚙𝚘𝚛𝚝 𝙱𝚘𝚝 𝚆𝙰, 𝚃𝚎𝚕𝚎 & 𝚂𝚌𝚛𝚒𝚙𝚝
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  ┌─► 📦 𝐏𝐀𝐍𝐄𝐋 𝟏𝐆𝐁
+  │     ├─► 1 Hari  -> Rp 1.000
+  │     ├─► 3 Hari  -> Rp 2.000
+  │     ├─► 5 Hari  -> Rp 3.000
+  │     ├─► 7 Hari  -> Rp 4.000
+  │     ├─► 14 Hari -> Rp 6.000
+  │     └─► 30 Hari -> Rp 10.000
+  │
+  ├─► 📦 𝐏𝐀𝐍𝐄𝐋 𝟐𝐆𝐁
+  │     ├─► 1 Hari  -> Rp 2.000
+  │     ├─► 3 Hari  -> Rp 3.500
+  │     ├─► 5 Hari  -> Rp 5.000
+  │     ├─► 7 Hari  -> Rp 7.000
+  │     ├─► 14 Hari -> Rp 10.000
+  │     └─► 30 Hari -> Rp 15.000
+  │
+  ├─► 📦 𝐏𝐀𝐍𝐄𝐋 𝟒𝐆𝐁
+  │     ├─► 1 Hari  -> Rp 3.000
+  │     ├─► 3 Hari  -> Rp 5.000
+  │     ├─► 5 Hari  -> Rp 7.000
+  │     ├─► 7 Hari  -> Rp 10.000
+  │     ├─► 14 Hari -> Rp 15.000
+  │     └─► 30 Hari -> Rp 25.000
+  │
+  └─► 👑 𝐏𝐀𝐍𝐄𝐋 𝐔𝐍𝐋𝐈𝐌𝐈𝐓𝐄𝐃
+        ├─► 1 Hari  -> Rp 4.000
+        ├─► 3 Hari  -> Rp 6.000
+        ├─► 5 Hari  -> Rp 9.000
+        ├─► 7 Hari  -> Rp 12.000
+        ├─► 14 Hari -> Rp 18.000
+        └─► 30 Hari -> Rp 30.000
+
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+ㅤㅤㅤ𝐏𝐢𝐥𝐢𝐡 𝐤𝐚𝐩𝐚𝐬𝐢𝐭𝐚𝐬 𝐏𝐚𝐧𝐞𝐥 𝐝𝐢 𝐛𝐚𝐰𝐚𝐡 👇"""
+
+USERNAME_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤㅤ👤 𝐀𝐓𝐔𝐑 𝐔𝐒𝐄𝐑𝐍𝐀𝐌𝐄 𝐊𝐀𝐌𝐔 👤
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  Ketik username yang kamu mau.
+  Contoh : zuanstore
+
+  ⚠️ Syarat Username :
+    - Huruf kecil semua (a-z)
+    - Tidak boleh ada spasi
+    - Tidak boleh simbol aneh
+
+  Ketik dan kirim langsung di chat 👇"""
+
+QRIS_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤㅤ📲 𝐏𝐄𝐌𝐁𝐀𝐘𝐀𝐑𝐀𝐍 𝐕𝐈𝐀 𝐐𝐑𝐈𝐒 📲
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  Silakan scan QR di atas menggunakan
+  aplikasi E-Wallet atau Mobile Banking
+  (DANA / OVO / GoPay / ShopeePay / BCA / dll).
+
+  ⚠️ PENTING :
+    - Transfer sesuai nominal TOTAL tagihan
+    - Setelah transfer, WAJIB kirim foto
+    bukti transfer langsung ke chat ini!
+
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦"""
+
+VALID_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ㅤㅤ✅ 𝐏𝐄𝐌𝐁𝐀𝐘𝐀𝐑𝐀𝐍 𝐁𝐄𝐑𝐇𝐀𝐒𝐈𝐋 ✅
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  Terima kasih kak! Pembayaran kamu sudah kami terima dan diverifikasi.
+
+  ⏳ Akun / Server kamu sedang diproses oleh Admin ZUAN STORE (estimasi 1-5 menit). Mohon ditunggu sebentar ya kak! 🙏
+
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦"""
+
+TOLAK_TEXT = """✦ ━━━━━━━━━━━━━━━━━━━ ✦
+  ❌ 𝐌𝐎𝐇𝐎𝐍 𝐌𝐀𝐀𝐅 𝐘𝐀 𝐊𝐀𝐊 ❌
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦
+
+  Bukti pembayaran yang kamu kirim belum valid / dana belum masuk.
+
+  Silakan cek kembali mutasi transaksi kamu dan kirim ulang bukti transfer yang benar, atau hubungi Admin.
+
+✦━━━━━━━━━━━━━━━━━━━━━━━━━━✦"""
+
+# ==========================================
+# FUNGSI HELPER API TELEGRAM
+# ==========================================
+def send_msg(chat_id, text, keyboard=None):
+    payload = {"chat_id": chat_id, "text": text}
+    if keyboard:
+        payload["reply_markup"] = {"inline_keyboard": keyboard}
+    requests.post(f"{BASE_URL}/sendMessage", json=payload)
+
+def send_photo(chat_id, photo_path_or_id, caption, keyboard=None):
+    if os.path.exists(photo_path_or_id):
+        with open(photo_path_or_id, "rb") as f:
+            data = {"chat_id": str(chat_id), "caption": caption}
+            if keyboard:
+                data["reply_markup"] = json.dumps({"inline_keyboard": keyboard})
+            requests.post(f"{BASE_URL}/sendPhoto", data=data, files={"photo": f}, timeout=30)
     else:
-        # === TOLAK - NOLAK HALUS KE PELANGGAN ===
-        data["step"] = "nunggu_bukti"
-        data["bukti_terkirim"] = False
-        orders_by_id[order_id] = data
-        if user_chat_id in orders:
-            orders[user_chat_id] = data
-        bot.answer_callback_query(call.id, "Ditolak! Pelanggan dikasih tau halus!")
-        bot.send_message(call.message.chat.id, f"❌ Order {order_id} ditolak, pelanggan udah dikasih tau halus!")
-        if user_chat_id:
-            markup = InlineKeyboardMarkup()
-            markup.add(InlineKeyboardButton("🔄  Kirim Ulang Bukti Yang Benar", callback_data=f"bayar_{order_id}"))
-            markup.add(InlineKeyboardButton("💬  Chat Admin, Aku Bingung", url="https://t.me/zuanww"))
-            bot.send_message(user_chat_id,
-                f"Maaf banget ya kak, aku jadi gak enak nih 🙏\n\n"
-                f"Barusan bukti TF kakak udah kami cek foto nya satu-satu, tapi kayaknya ada yang kurang pas kak.\n\n"
-                f"Di sistem kami yang ke-daftar cuma 2 nama ini kak:\n\n"
-                f"🏪 *{NAMA_BISNIS}*\n"
-                f"👑 *{NAMA_REKENING}*\n\n"
-                f"Takutnya kakak salah transfer ke toko lain, atau salah kirim bukti punya orang lain, atau nominalnya kurang pas.\n"
-                f"Sayang banget kan kalo uang kakak nyangkut di tempat lain? \n\n"
-                f"Boleh tolong cek lagi gak kak? Coba liat lagi di bukti transfer kakak:\n"
-                f"• Atas namanya udah bener *{NAMA_BISNIS}* / *{NAMA_REKENING}* belum?\n"
-                f"• Nominalnya udah pas belum?\n"
-                f"• Fotonya jelas gak ke-crop?\n\n"
-                f"Kalo kakak yakin udah bener transfer ke *{NAMA_BISNIS}*, klik aja *CHAT ADMIN* di bawah, biar admin bantu cek manual ya kak, jangan khawatir, uang kakak aman kok! 🤗\n\n"
-                f"Atau kalo kakak salah kirim, klik *KIRIM ULANG* aja ya kak!",
-                parse_mode="Markdown", reply_markup=markup)
+        payload = {"chat_id": chat_id, "photo": photo_path_or_id, "caption": caption}
+        if keyboard:
+            payload["reply_markup"] = {"inline_keyboard": keyboard}
+        requests.post(f"{BASE_URL}/sendPhoto", json=payload, timeout=20)
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith("izin_"))
-def handle_izin_testi(call):
-    parts = call.data.split("_", 2)
-    jawaban = parts[1]
-    order_id = parts[2]
-    data = orders_by_id.get(order_id)
-    if not data:
-        bot.answer_callback_query(call.id, "Pesanan tidak ditemukan."); return
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    foto_id = data.get("foto_bukti_id")
-    uname = data.get("uname_tele", "-")
-    if jawaban == "ya":
-        caption_testi_bukti = f"╔══════════════════╗\n  💎 𝓣𝓔𝓢𝓣𝓘 𝓑𝓐𝓡𝓤 𝓜𝓐𝓢𝓤𝓚 👑\n╚══════════════════╝\n\n📦 𝓟𝓪𝓴𝓮𝓽 : {data['paket_nama']}\n👤 𝓒𝓾𝓼𝓽𝓸𝓶𝓮𝓻 : {uname}\n💰 𝓣𝓸𝓽𝓪𝓵 : Rp {data['harga']:,}".replace(",", ".") + f"\n━━━━━━━━━━━━━━━━━━\n\n📸 *𝓑𝓤𝓚𝓣𝓘 𝓣𝓡𝓐𝓝𝓢𝓕𝓔𝓡 𝓐𝓢𝓛𝓘 & 𝓥𝓐𝓛𝓘𝓓!*\n𝓢𝓾𝓭𝓪𝓱 𝓭𝓲𝓲𝔃𝓲𝓷𝓴𝓪𝓷 𝓵𝓪𝓷𝓰𝓼𝓾𝓷𝓰 𝓸𝓵𝓮𝓱 𝓬𝓾𝓼𝓽𝓸𝓶𝓮𝓻𝓷𝔂𝓪! 🤍\n\n𝓣𝓮𝓻𝓲𝓶𝓪 𝓴𝓪𝓼𝓲𝓱 𝓼𝓾𝓭𝓪𝓱 𝓶𝓮𝓶𝓹𝓮𝓻𝓬𝓪𝔂𝓪𝓴𝓪𝓷 𝓸𝓻𝓭𝓮𝓻 𝓭𝓲 *𝓩𝓤𝓐𝓝 𝓟𝓐𝓝𝓔𝓛!*\n𝓐𝓶𝓪𝓷𝓪𝓱, 𝓒𝓮𝓹𝓪𝓽 & 𝓣𝓮𝓻𝓹𝓮𝓻𝓬𝓪𝔂𝓪! 💎\n\n𝓨𝓾𝓴 𝔂𝓪𝓷𝓰 𝓫𝓮𝓵𝓾𝓶 𝓸𝓻𝓭𝓮𝓻, 𝓰𝓪𝓼 𝓷𝔂𝓾𝓼𝓾𝓵! ✨\n𝓢𝓵𝓸𝓽 𝓽𝓮𝓻𝓫𝓪𝓽𝓪𝓼 𝓼𝓮𝓽𝓲𝓪𝓹 𝓱𝓪𝓻𝓲! 👑"
-        try: bot.send_photo(GROUP_TESTI, foto_id, caption=caption_testi_bukti, parse_mode="Markdown")
-        except Exception as e: print(f"[BUKTI TESTI GAGAL] {e}")
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🔍  Cek Status Pembayaran", callback_data=f"cek_{order_id}"))
-        bot.send_message(call.message.chat.id, f"╔══════════════════╗\n  👑 𝓣𝓔𝓡𝓘𝓜𝓐 𝓚𝓐𝓢𝓘𝓗 👑\n╚══════════════════╝\n\n𝓣𝓮𝓻𝓲𝓶𝓪 𝓴𝓪𝓼𝓲𝓱 𝓫𝓪𝓷𝔂𝓪𝓴 𝓴𝓪𝓴! 🤍\n\n𝓑𝓮𝓻𝓴𝓪𝓽 𝓲𝔃𝓲𝓷 𝓴𝓪𝓴𝓪𝓴, 𝓹𝓮𝓵𝓪𝓷𝓰𝓰𝓪𝓷 𝓵𝓪𝓲𝓷 𝓳𝓪𝓭𝓲 𝓶𝓪𝓴𝓲𝓷 𝔂𝓪𝓴𝓲𝓷 𝓭𝓪𝓷 𝓶𝓪𝓴𝓲𝓷 𝓹𝓮𝓻𝓬𝓪𝔂𝓪 𝓸𝓻𝓭𝓮𝓻 𝓭𝓲 *𝓩𝓤𝓐𝓝 𝓟𝓐𝓝𝓔𝓛!*\n\n𝓚𝓪𝓴𝓪𝓴 𝓮𝓶𝓪𝓷𝓰 𝓽𝓱𝓮 𝓫𝓮𝓼𝓽, 𝓵𝓾𝓪𝓻 𝓫𝓲𝓪𝓼𝓪 𝓫𝓪𝓲𝓴𝓷𝔂𝓪! 👑\n𝓢𝓮𝓶𝓸𝓰𝓪 𝓼𝓮𝓱𝓪𝓽 𝓼𝓮𝓵𝓪𝓵𝓾, 𝓭𝓲𝓵𝓪𝓷𝓬𝓪𝓻𝓴𝓪𝓷 𝓼𝓮𝓶𝓾𝓪 𝓾𝓻𝓾𝓼𝓪𝓷𝓷𝔂𝓪, 𝓭𝓪𝓷 𝓻𝓮𝔃𝓮𝓴𝓲𝓷𝔂𝓪 𝓶𝓪𝓴𝓲𝓷 𝓭𝓮𝓻𝓪𝓼 𝓽𝓮𝓻𝓾𝓼 𝔂𝓪 𝓴𝓪𝓴! 💎\n\n━━━━━━━━━━━━━━━━━━\n⏳ 𝓣𝓲𝓷𝓰𝓰𝓪𝓵 𝓽𝓾𝓷𝓰𝓰𝓾 𝓪𝓭𝓶𝓲𝓷 𝓬𝓮𝓴 𝓶𝓾𝓽𝓪𝓼𝓲 𝔂𝓪 𝓴𝓪𝓴,\n𝓼𝓮𝓫𝓮𝓷𝓽𝓪𝓻 𝓵𝓪𝓰𝓲 𝓹𝓮𝓼𝓪𝓷𝓪𝓷 𝓴𝓪𝓴𝓪𝓴 𝓵𝓪𝓷𝓰𝓼𝓾𝓷𝓰 𝓭𝓲𝓹𝓻𝓸𝓼𝓮𝓼! 🚀\n━━━━━━━━━━━━━━━━━━\n\n𝓣𝓮𝓻𝓲𝓶𝓪 𝓴𝓪𝓼𝓲𝓱 𝓼𝓾𝓭𝓪𝓱 𝓳𝓪𝓭𝓲 𝓫𝓪𝓰𝓲𝓪𝓷 𝓭𝓪𝓻𝓲 𝓴𝓮𝓵𝓾𝓪𝓻𝓰𝓪 *𝓩𝓤𝓐𝓝 𝓟𝓐𝓝𝓔𝓛!* ✨", parse_mode="Markdown", reply_markup=markup)
-        bot.answer_callback_query(call.id, "Makasih sudah izinin! 🤍")
+def kirim_welcome(chat_id):
+    user_sessions[chat_id] = {}
+    kb = [
+        [{"text": "ORDER VPS", "callback_data": "menu_vps", "style": "primary"}],
+        [{"text": "ORDER PANEL", "callback_data": "menu_panel", "style": "danger"}],
+    ]
+    send_msg(chat_id, WELCOME_TEXT, kb)
+
+def kirim_invoice_payment(chat_id, sesi):
+    if sesi["jenis"] == "VPS":
+        detail = f"▸ Produk : {sesi['paket_nama']}\n▸ CPU : {sesi['cpu']}\n▸ RAM : {sesi['ram']}\n▸ Storage : {sesi['storage']}\n▸ Lokasi : {sesi['lokasi']}\n▸ OS : {sesi['os']}\n▸ Username : {sesi['username']}\n▸ Durasi : 30 Hari (1 Bulan)\n▸ Total : {sesi['harga']}"
     else:
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🔍  Cek Status Pembayaran", callback_data=f"cek_{order_id}"))
-        bot.send_message(call.message.chat.id, f"╔══════════════════╗\n  🤍 𝓟𝓡𝓘𝓥𝓐𝓢𝓘 𝓐𝓜𝓐𝓝 🤍\n╚══════════════════╝\n\n𝓢𝓲𝓪𝓹𝓹, 𝓪𝓶𝓪𝓷 100% 𝓴𝓪𝓴! 👑\n\n𝓣𝓮𝓷𝓪𝓷𝓰 𝓼𝓪𝓳𝓪, 𝓫𝓾𝓴𝓽𝓲 𝓣𝓕 𝓴𝓪𝓴𝓪𝓴 *𝓣𝓘𝓓𝓐𝓚 𝓐𝓚𝓐𝓝* 𝓴𝓪𝓶𝓲 𝓼𝓮𝓫𝓪𝓻𝓴𝓪𝓷 𝓴𝓮𝓶𝓪𝓷𝓪-𝓶𝓪𝓷𝓪 𝓴𝓸𝓴.\n𝓗𝓪𝓷𝔂𝓪 𝓪𝓭𝓶𝓲𝓷 𝓼𝓪𝓳𝓪 𝔂𝓪𝓷𝓰 𝓶𝓮𝓵𝓲𝓱𝓪𝓽 𝓾𝓷𝓽𝓾𝓴 𝓬𝓮𝓴 𝓶𝓾𝓽𝓪𝓼𝓲, 𝓽𝓲𝓭𝓪𝓴 𝓪𝓭𝓪 𝓸𝓻𝓪𝓷𝓰 𝓵𝓪𝓲𝓷 𝔂𝓪𝓷𝓰 𝓽𝓪𝓾.\n\n𝓟𝓻𝓲𝓿𝓪𝓼𝓲 𝓴𝓪𝓴𝓪𝓴 𝓪𝓭𝓪𝓵𝓪𝓱 𝓹𝓻𝓲𝓸𝓻𝓲𝓽𝓪𝓼 𝓷𝓸𝓶𝓸𝓻 1 𝓭𝓲 𝓼𝓲𝓷𝓲! 💎\n𝓚𝓪𝓶𝓲 𝓳𝓪𝓰𝓪 𝓪𝓶𝓪𝓷𝓪𝓱 𝓴𝓪𝓴𝓪𝓴 𝓭𝓮𝓷𝓰𝓪𝓷 𝓼𝓮𝓫𝓪𝓲𝓴-𝓫𝓪𝓲𝓴𝓷𝔂𝓪! 🤍\n\n━━━━━━━━━━━━━━━━━━\n⏳ 𝓣𝓲𝓷𝓰𝓰𝓪𝓵 𝓽𝓾𝓷𝓰𝓰𝓾 𝓪𝓭𝓶𝓲𝓷 𝓬𝓮𝓴 𝔂𝓪 𝓴𝓪𝓴,\n𝓼𝓮𝓫𝓮𝓷𝓽𝓪𝓻 𝓵𝓪𝓰𝓲 𝓳𝓪𝓭𝓲 𝓴𝓸𝓴! ✨\n━━━━━━━━━━━━━━━━━━\n\n𝓣𝓮𝓻𝓲𝓶𝓪 𝓴𝓪𝓼𝓲𝓱 𝓼𝓾𝓭𝓪𝓱 𝓶𝓮𝓶𝓹𝓮𝓻𝓬𝓪𝔂𝓪𝓴𝓪𝓷 𝓸𝓻𝓭𝓮𝓻 𝓭𝓲 *𝓩𝓤𝓐𝓝 𝓟𝓐𝓝𝓔𝓛!* 👑", parse_mode="Markdown", reply_markup=markup)
-        bot.answer_callback_query(call.id, "Siap, privasi aman! 🤍")
-        
-@bot.callback_query_handler(func=lambda c: c.data.startswith("cek_") or c.data.startswith("bayar_") or c.data.startswith("batal_"))
-def handle_cek_batal(call):
-    if call.data.startswith("cek_"):
-        order_id = call.data.replace("cek_", "")
-        data = orders_by_id.get(order_id)
-        if not data:
-            bot.answer_callback_query(call.id, "Pesanan tidak ditemukan."); return
-        if not data.get("bukti_terkirim"):
-            bot.answer_callback_query(call.id, "Bukti TF nya lagi dicek admin dulu ya kak! ⏳", show_alert=True)
-            bot.send_message(call.message.chat.id, "Sabar ya kak! 😊\n\nBukti TF kakak lagi kami cek foto nya dulu, kami cocokin nama + nominalnya.\nKalo udah bener, langsung kami proses kok! Tunggu sebentar ya 🙏", parse_mode="Markdown")
-            return
-        hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-        stiker(call.message.chat.id, "🎉")
-        bot.send_message(call.message.chat.id, f"Yeayy makasih banyak kak! 🤍\n\nBukti TF kakak sudah kami cek dan udah VALID!\nPesanan *{data['paket_nama']}* buat username *`{data['username_panel']}`* lagi dibikin, bentar lagi jadi kok! ✨\nDitunggu yaa~", parse_mode="Markdown")
-        return
-    if call.data.startswith("bayar_"):
-        order_id = call.data.replace("bayar_", "")
-        data = orders_by_id.get(order_id)
-        if not data:
-            bot.answer_callback_query(call.id, "Pesanan tidak ditemukan."); return
-        hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-        data["step"] = "nunggu_bukti"
-        orders[call.from_user.id] = data
-        bot.send_message(call.message.chat.id, f"Siapp kak! 🔥\n\nTinggal 1 langkah lagi nih.\n\n📸 *Kirim foto bukti TF / SS nya* kesini ya kak.\n\nBiar admin bisa langsung cek foto nya & cocokin nama + nominalnya.\nJangan di crop ya kak, biar jelas! 🤍", parse_mode="Markdown")
-        bot.answer_callback_query(call.id)
-        return
-    if call.data.startswith("batal_"):
-        order_id = call.data.replace("batal_", "")
-        data_batal = orders_by_id.get(order_id)
-        if order_id in orders_by_id: del orders_by_id[order_id]
-        for uid in list(orders.keys()):
-            if orders[uid].get("order_id") == order_id: del orders[uid]
-        hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-        stiker(call.message.chat.id, "🥺")
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🛒  Order Lagi Yuk", callback_data="menu_order"))
-        bot.send_message(call.message.chat.id, f"Yahh dibatalin 🥺\n\nGapapa kok kak, santai aja.\nKalo nanti berubah pikiran, tinggal klik dibawah aja ya, kami standby kok 🤍", parse_mode="Markdown", reply_markup=markup)
-        bot.answer_callback_query(call.id, "Pesanan dibatalkan.")
-        if data_batal:
-            kirim_payment(f"🥺 *PESANAN DIBATALKAN*\n━━━━━━━━━━━━━━━━━━\n🆔 Order ID : `{order_id}`\n📦 Paket : {data_batal['paket_nama']}\n👤 Username : `{data_batal.get('username_panel','-')}`\n━━━━━━━━━━━━━━━━━━\nCustomernya batal kak, gapapa, lanjut cari yang lain 🔥")
-        return
+        detail = f"▸ Produk : {sesi['paket_nama']}\n▸ Durasi : {sesi['durasi']}\n▸ Username : {sesi['username']}\n▸ Total : {sesi['harga']}"
+    teks_lock = f"""✦━━━━━━━━━━━━━━━━━━✦
+  🔒 ORDER BERHASIL DILOCK 🔒
+✦━━━━━━━━━━━━━━━━━━✦
+📋 RINCIAN PESANAN :
+{detail}
+✦━━━━━━━━━━━━━━━━━━✦
+💳 METODE PEMBAYARAN :
+🏦 SEABANK : 901234567890 (A/N ZUAN STORE)
+📱 GOPAY : 081234567890 (A/N ZUAN STORE)
+⚠️ DANA : Sedang Gangguan (Gunakan QRIS)
+Atau klik tombol QRIS di bawah untuk scan otomatis dari semua E-Wallet/Bank 👇"""
+    kb = [
+        [{"text": "BAYAR VIA QRIS", "callback_data": "pay_qris", "style": "primary"}],
+        [{"text": "BATALKAN ORDER", "callback_data": "batal_order", "style": "danger"}],
+    ]
+    sesi["step"] = "menunggu_bukti"
+    send_msg(chat_id, teks_lock, kb)
 
-@bot.callback_query_handler(func=lambda c: c.data in ["menu_topup", "menu_stok"])
-def menu_lain(call):
-    hapus_pesan_lama(call.message.chat.id, call.message.message_id)
-    if call.data == "menu_topup":
-        bot.send_message(call.message.chat.id, "Buat Top Up, langsung chat admin aja ya kak 🤍\nAdmin : @zuanww\nFast respon kok!", parse_mode="Markdown")
-    else:
-        bot.send_message(call.message.chat.id, "Tenang kak, semua stok kita *READY* kok ✨\nLangsung order aja, gas!", parse_mode="Markdown")
-    bot.answer_callback_query(call.id)
-
-@bot.message_handler(commands=['promo'])
-def cmd_promo(message):
-    if message.from_user.id != ADMIN_ID: return
-    teks_promo = f"🔥 *PROMO PANEL - ZUAN PANEL* 🔥\n━━━━━━━━━━━━━━━━━━\n✨ *Panel Premium, Harga Merakyat!*\n━━━━━━━━━━━━━━━━━━\n📦 Panel 1GB — Rp 5.000\n📦 Panel 5GB — Rp 15.000 ⭐ PALING LARIS\n📦 Panel 10GB — Rp 25.000\n📦 Panel UNLI — Rp 50.000\n━━━━━━━━━━━━━━━━━━\n\n✅ Garansi Full\n✅ Support 24 Jam\n✅ Proses Otomatis\n\n🛒 Order : @Auto_orderpanelbaru_bot\n💬 Admin : @zuanww"
-    kirim_promo(teks_promo, foto=BANNER_URL)
-    bot.send_message(message.chat.id, "✅ Promo sudah kami kirim ke Grup Utama + Grup Bebas Promosi bang!", parse_mode="Markdown")
-
-def auto_promo_loop():
+# ==========================================
+# LOGIKA UTAMA BOT
+# ==========================================
+def jalankan_bot():
+    offset = 0
+    print("Bot ZUAN STORE berhasil dijalankan!")
     while True:
-        time.sleep(7200)
-        teks = f"🔥 *ZUAN PANEL READY!* 🔥\n━━━━━━━━━━━━━━━━━━\nPanel 5GB cuma Rp 15.000 aja!\nGaransi full, proses otomatis.\n\nOrder di : @Auto_orderpanelbaru_bot"
-        kirim_promo(teks, foto=BANNER_URL)
+        try:
+            res = requests.get(f"{BASE_URL}/getUpdates", params={"offset": offset, "timeout": 30}, timeout=35).json()
+            for update in res.get("result", []):
+                offset = update["update_id"] + 1
 
-threading.Thread(target=auto_promo_loop, daemon=True).start()
+                if "message" in update:
+                    msg = update["message"]
+                    chat_id = msg["chat"]["id"]
+                    user_info = msg.get("from", {})
+                    nama_user = user_info.get("first_name", "Pelanggan")
+                    username_tele = f"@{user_info['username']}" if user_info.get("username") else "Tidak ada username"
 
-def kirim_vps_kategori(chat_id):
-    teks = (
-        f"🚀 *VPS DIGITALOCEAN*\n"
-        f"✅ Stok sudah dicek saat membuka layanan.\n"
-        f"🔒 Stok akan dicek lagi sebelum pembayaran.\n\n"
-        f"📦 *PILIH PAKET*\n\n"
-        f"🟢 *LOW*\n"
-        f"🛡️ Garansi: 1 Hari\n"
-        f"🔄 Replace: 1x Replace selama masa garansi\n\n"
-        f"💎 *BASIC*\n"
-        f"🛡️ Garansi: 3 Hari\n"
-        f"🔄 Replace: 1x Replace selama masa garansi\n\n"
-        f"🟢 *MEDIUM*\n"
-        f"🛡️ Garansi: 5 Hari\n"
-        f"🔄 Replace: 2x Replace selama masa garansi\n\n"
-        f"💎 *PREMIUM*\n"
-        f"🛡️ Garansi: 6 Hari\n"
-        f"🔄 Replace: 1x Replace selama masa garansi\n\n"
-        f"👇 Pilih paket untuk melihat spesifikasi dan harga.\n\n"
-        f"📦 Total Stok Tersedia: 8 VPS\n"
-        f"✅ STOK VPS TERUPDATE HARI INI!"
-    )
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🟢 LOW", callback_data="vpskat_low"), InlineKeyboardButton("💎 BASIC", callback_data="vpskat_basic"))
-    markup.add(InlineKeyboardButton("🟢 MEDIUM", callback_data="vpskat_medium"), InlineKeyboardButton("💎 PREMIUM", callback_data="vpskat_premium"))
-    markup.add(InlineKeyboardButton("⬅️ Kembali", callback_data="menu_lain"))
-    bot.send_message(chat_id, teks, parse_mode="Markdown", reply_markup=markup)
+                    if msg.get("text") == "/start":
+                        kirim_welcome(chat_id)
+                        continue
 
-@bot.callback_query_handler(func=lambda call: call.data == "menu_vps")
-def menu_vps(call):
-    kirim_vps_kategori(call.message.chat.id)
+                    sesi = user_sessions.get(chat_id, {})
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("vpskat_"))
-def detail_vps_kategori(call):
-    kat = call.data.replace("vpskat_", "", 1).upper()
-    data = VPS_KATEGORI[kat]
-    teks = f"{data['nama']}\n\n🖥 PILIH SPESIFIKASI VPS\n\n"
-    markup = InlineKeyboardMarkup(row_width=4)
-    for i, s in enumerate(data["list"], 1):
-        teks += f"━━━━━━━━━━━━━━\n[ {i} ] {s['ram']} RAM\n{s['cpu']}\n{s['ssd']}\n{s['bw']}\n└➡️ Rp {s['harga']:,}\n\n"
-        markup.add(InlineKeyboardButton(str(i), callback_data=f"vps_spec|{kat}|{i}"))
-    teks += "Silahkan pilih nomor spesifikasi."
-    markup.add(InlineKeyboardButton("⬅️ Kembali", callback_data="menu_vps"))
-    bot.send_message(call.message.chat.id, teks, reply_markup=markup)
+                    if "text" in msg and sesi.get("step") == "input_username":
+                        uname = msg["text"].strip()
+                        if not re.match(r"^[a-z0-9]+$", uname):
+                            send_msg(chat_id, "⚠️ Format username salah! Harap gunakan huruf kecil saja tanpa spasi/simbol (contoh: zuanstore). Silakan ketik ulang:")
+                            continue
+                        sesi["username"] = uname
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("vps_spec|") or (call.data.startswith("vps_") and len(call.data.split("_"))==3 and call.data.split("_")[2].isdigit()))
-def pilih_vps(call):
-    if "|" in call.data:
-        _, kat, idx = call.data.split("|")
-    else:
-        # buat kode lama kaya vps_LOW_0
-        parts = call.data.split("_")
-        kat = parts[1]
-        idx = parts[2]
-    kat = kat.upper()
-    spec = VPS_KATEGORI[kat]["list"][int(idx)-1]
-    order_id = f"VPS{random.randint(1000, 9999)}"
-    data = load_data()
-    data[order_id] = {
-        "user_id": call.from_user.id,
-        "username": call.from_user.username,
-        "paket": f"VPS {kat} - {spec['ram']} RAM",
-        "paket_nama": f"VPS {kat} - {spec['ram']} RAM",
-        "harga": spec['harga'],
-        "panel_user": "-",
-        "email": "-",
-        "status": "menunggu_bukti",
-        "step" : "nunggu_bukti"
-    }
-    orders[call.from_user.id] = {"order_id": order_id, "step": "nunggu_bukti", "paket": f"VPS {kat} - {spec['ram']} RAM", "paket_nama": f"VPS {kat} - {spec['ram']} RAM", "harga": spec['harga']}
-    orders_by_id[order_id] = orders[call.from_user.id]
-    save_data(data)
-    teks = (
-        f"🧾 *INVOICE - ZUAN PANEL* 🧾\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"🆔 Order ID: `{order_id}`\n"
-        f"📦 Produk: VPS {kat} - {spec['ram']} RAM\n"
-        f"{spec['cpu']}\n"
-        f"{spec['ssd']}\n"
-        f"{spec['bw']}\n"
-        f"💰 Total: *Rp {spec['harga']:,}*\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"💳 *METODE PEMBAYARAN ZUAN PANEL* 💳\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"🏦 *SEABANK:* 901242145662\n"
-        f"a.n MUHAMAD IKHSANDI AKBAR\n\n"
-        f"🏦 *BSI:* 7342034459\n"
-        f"a.n MUHAMAD IKHSANDI AKBAR\n\n"
-        f"📱 *GOPAY:* 085872257850\n"
-        f"a.n MUHAMAD IKHSANDI AKBAR\n\n"
-        f"📷 *QRIS:* DEVELOPER PANEL IN\n"
-        f"a.n MUHAMAD IKHSANDI AKBAR\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"Setelah transfer, kirim *FOTO BUKTI TF* kesini ya kak! 🤍"
-    )
-    bot.send_message(call.message.chat.id, teks, parse_mode="Markdown")
-    try:
-        bot.send_photo(call.message.chat.id, "https://i.ibb.co.com/HLnGJPGK/qr-ID1026639236524-14-11-26-1794643632-1794643632979.jpg", caption="📷 *QRIS ZUAN PANEL*\nScan ini ya kak!", parse_mode="Markdown")
-    except:
-        pass
-            # kirim notif ke grup langsung
-    try:
-        bot.send_message(GROUP_PAYMENT, "🔔 ORDER BARU VPS\n\n🆔 Order ID: " + str(order_id) + "\n👤 User: @" + str(call.from_user.username) + "\n📦 Produk: VPS " + str(kat) + "\n💰 Total: Rp " + str(spec['harga']) + "\n\n⏳ Status: Menunggu Pembayaran")
-    except Exception as e:
-        print("Gagal kirim ke grup:", e)
-    hapus_pesan(call.message.chat.id, call.message.message_id)
-print("✅ ZUAN PANEL - FINAL ELEGAN JALAN!")
-bot.infinity_polling()
+                        if sesi["jenis"] == "VPS":
+                            sesi["step"] = "konfirmasi_vps"
+                            ringkasan = f"""✦━━━━━━━━━━━━━━━━━━✦
+  📋 RINGKASAN ORDER KAMU 📋
+✦━━━━━━━━━━━━━━━━━━✦
+▸ Paket VPS : {sesi['paket_nama']}
+▸ CPU : {sesi['cpu']}
+▸ RAM : {sesi['ram']}
+▸ Storage : {sesi['storage']}
+▸ Lokasi Server : {sesi['lokasi']}
+▸ Sistem Operasi : {sesi['os']}
+▸ Durasi : 30 Hari (1 Bulan)
+▸ Username : {sesi['username']}
+▸ Total Harga : {sesi['harga']}
+✦━━━━━━━━━━━━━━━━━━✦
+Apakah data pesanan sudah sesuai?"""
+                            kb = [
+                                [{"text": "✅ YA LANJUT", "callback_data": "vps_ya_lanjut", "style": "success"}],
+                                [{"text": "❌ BATAL", "callback_data": "batal_order", "style": "danger"}],
+                            ]
+                            send_msg(chat_id, ringkasan, kb)
+                        elif sesi["jenis"] == "PANEL":
+                            sesi["step"] = "konfirmasi_panel"
+                            ringkasan = f"""✦━━━━━━━━━━━━━━━━━━✦
+  📋 RINGKASAN ORDER KAMU 📋
+✦━━━━━━━━━━━━━━━━━━✦
+▸ Paket Panel : {sesi['paket_nama']}
+▸ Masa Aktif : {sesi['durasi']}
+▸ Username : {sesi['username']}
+▸ Total Harga : {sesi['harga']}
+✦━━━━━━━━━━━━━━━━━━✦
+Apakah data pesanan sudah sesuai?"""
+                            kb = [
+                                [{"text": "✅ LANJUT", "callback_data": "panel_lanjut_bayar", "style": "success"}],
+                                [{"text": "❌ BATAL", "callback_data": "batal_order", "style": "danger"}],
+                            ]
+                            send_msg(chat_id, ringkasan, kb)
+                        continue
+
+                    if "photo" in msg and sesi.get("step") == "menunggu_bukti":
+                        file_id = msg["photo"][-1]["file_id"]
+                        send_msg(chat_id, "⌛ Bukti pembayaran diterima! Sedang diteruskan ke Admin ZUAN STORE untuk pengecekan...")
+                        if sesi["jenis"] == "VPS":
+                            info_order = f"Produk: {sesi['paket_nama']} ({sesi['lokasi']} | {sesi['os']})\nUsername: {sesi['username']}\nTotal: {sesi['harga']}"
+                        else:
+                            info_order = f"Produk: {sesi['paket_nama']} ({sesi['durasi']})\nUsername: {sesi['username']}\nTotal: {sesi['harga']}"
+                        caption_admin = f"🔔 ORDERAN BARU MASUK! 🔔\n👤 Pelanggan: {nama_user} ({username_tele})\n🆔 ID User: {chat_id}\n\n📦 Detail Order:\n{info_order}"
+                        kb_admin = [[{"text": "✅ VALID", "callback_data": f"admin_valid_{chat_id}", "style": "success"}, {"text": "❌ TOLAK", "callback_data": f"admin_tolak_{chat_id}", "style": "danger"}]]
+                        send_photo(ADMIN_ID, file_id, caption_admin, kb_admin)
+                        continue
+
+                elif "callback_query" in update:
+                    cb = update["callback_query"]
+                    chat_id = cb["message"]["chat"]["id"]
+                    msg_id = cb["message"]["message_id"]
+                    data = cb["data"]
+                    requests.post(f"{BASE_URL}/answerCallbackQuery", json={"callback_query_id": cb["id"]}, timeout=10)
+
+                    if data == "batal_order":
+                        kirim_welcome(chat_id)
+                    elif data == "menu_vps":
+                        user_sessions[chat_id] = {"jenis": "VPS"}
+                        kb = [
+                            [{"text": "1", "callback_data": "vps_pkg_1", "style": "primary"}, {"text": "4", "callback_data": "vps_pkg_4", "style": "primary"}],
+                            [{"text": "2", "callback_data": "vps_pkg_2", "style": "primary"}, {"text": "5", "callback_data": "vps_pkg_5", "style": "primary"}],
+                            [{"text": "3", "callback_data": "vps_pkg_3", "style": "primary"}, {"text": "6", "callback_data": "vps_pkg_6", "style": "success"}],
+                            [{"text": "⬅️ KEMBALI", "callback_data": "batal_order", "style": "danger"}],
+                        ]
+                        send_msg(chat_id, VPS_LIST_TEXT, kb)
+                    elif data.startswith("vps_pkg_"):
+                        paket_id = data.replace("vps_pkg_", "")
+                        p = VPS_PAKET[paket_id]
+                        s = user_sessions.get(chat_id, {"jenis": "VPS"})
+                        s.update({"paket_nama": p["nama"], "cpu": p["cpu"], "ram": p["ram"], "storage": p["storage"], "harga": p["harga"]})
+                        user_sessions[chat_id] = s
+                        kb = [
+                            [{"text": "1 - INDONESIA", "callback_data": "vps_loc_1", "style": "danger"}, {"text": "2 - JERMAN", "callback_data": "vps_loc_2", "style": "warning"}],
+                            [{"text": "3 - SINGAPURA", "callback_data": "vps_loc_3", "style": "success"}],
+                            [{"text": "❌ BATAL", "callback_data": "batal_order", "style": "danger"}],
+                        ]
+                        send_msg(chat_id, LOKASI_TEXT, kb)
+                    elif data.startswith("vps_loc_"):
+                        lok_id = data.replace("vps_loc_", "")
+                        user_sessions[chat_id]["lokasi"] = VPS_LOKASI[lok_id]
+                        kb = [
+                            [{"text": "UBUNTU", "callback_data": "vps_os_UBUNTU", "style": "primary"}, {"text": "DEBIAN", "callback_data": "vps_os_DEBIAN", "style": "success"}],
+                            [{"text": "ALMALINUX", "callback_data": "vps_os_ALMALINUX", "style": "warning"}, {"text": "ROCKYLINUX", "callback_data": "vps_os_ROCKYLINUX", "style": "danger"}],
+                            [{"text": "❌ BATAL", "callback_data": "batal_order", "style": "danger"}],
+                        ]
+                        send_msg(chat_id, OS_TEXT, kb)
+                    elif data.startswith("vps_os_"):
+                        os_pilihan = data.replace("vps_os_", "")
+                        user_sessions[chat_id]["os"] = os_pilihan
+                        user_sessions[chat_id]["step"] = "input_username"
+                        send_msg(chat_id, USERNAME_TEXT)
+                    elif data == "vps_ya_lanjut":
+                        user_sessions[chat_id]["step"] = "input_username"
+                        send_msg(chat_id, USERNAME_TEXT)
+                    elif data == "menu_panel":
+                        user_sessions[chat_id] = {"jenis": "PANEL"}
+                        kb = [
+                            [{"text": "📦 PANEL 1GB", "callback_data": "pnl_cap_1gb", "style": "primary"}, {"text": "📦 PANEL 2GB", "callback_data": "pnl_cap_2gb", "style": "primary"}],
+                            [{"text": "📦 PANEL 4GB", "callback_data": "pnl_cap_4gb", "style": "primary"}, {"text": "👑 PANEL UNLI", "callback_data": "pnl_cap_unli", "style": "success"}],
+                            [{"text": "⬅️ KEMBALI", "callback_data": "batal_order", "style": "danger"}],
+                        ]
+                        send_msg(chat_id, PANEL_LIST_TEXT, kb)
+                    elif data.startswith("pnl_cap_"):
+                        cap = data.replace("pnl_cap_", "")
+                        user_sessions[chat_id]["cap_key"] = cap
+                        user_sessions[chat_id]["paket_nama"] = PANEL_PAKET[cap]["nama"]
+                        durasi_info = PANEL_PAKET[cap]["durasi"]
+                        teks_durasi = f"""✦━━━━━━━━━━━━━━━━━━✦
+  🔥 {PANEL_PAKET[cap]['nama']} - PILIH DURASI 🔥
+✦━━━━━━━━━━━━━━━━━━✦
+  ▸ Spec : {PANEL_PAKET[cap]['spec']}
+  ▸ [1] 1 Hari  -> {durasi_info['1']['harga']}
+  ▸ [2] 3 Hari  -> {durasi_info['2']['harga']}
+  ▸ [3] 5 Hari  -> {durasi_info['3']['harga']}
+  ▸ [4] 7 Hari  -> {durasi_info['4']['harga']}
+  ▸ [5] 14 Hari -> {durasi_info['5']['harga']}
+  ▸ [6] 30 Hari -> {durasi_info['6']['harga']}
+
+  Klik durasi di bawah 👇"""
+                        kb = [
+                            [{"text": "1 Hari (Rp 1.000)", "callback_data": "pnl_dur_1", "style": "danger"}, {"text": "7 Hari (Rp 4.000)", "callback_data": "pnl_dur_4", "style": "danger"}],
+                            [{"text": "3 Hari (Rp 2.000)", "callback_data": "pnl_dur_2", "style": "warning"}, {"text": "14 Hari (Rp 6.000)", "callback_data": "pnl_dur_5", "style": "warning"}],
+                            [{"text": "5 Hari (Rp 3.000)", "callback_data": "pnl_dur_3", "style": "success"}, {"text": "30 Hari (Rp 10.000)", "callback_data": "pnl_dur_6", "style": "success"}],
+                            [{"text": "❌ BATAL", "callback_data": "batal_order", "style": "danger"}],
+                        ]
+                        send_msg(chat_id, teks_durasi, kb)
+                    elif data.startswith("pnl_dur_"):
+                        dur_key = data.replace("pnl_dur_", "")
+                        sesi = user_sessions[chat_id]
+                        cap = sesi["cap_key"]
+                        dur_info = PANEL_PAKET[cap]["durasi"][dur_key]
+                        sesi["durasi"] = dur_info["hari"]
+                        sesi["harga"] = dur_info["harga"]
+                        sesi["step"] = "input_username"
+                        send_msg(chat_id, USERNAME_TEXT)
+                    elif data == "panel_lanjut_bayar":
+                        kirim_invoice_payment(chat_id, user_sessions[chat_id])
+                    elif data == "pay_qris":
+                        if os.path.exists(QRIS_FILE):
+                            send_photo(chat_id, QRIS_FILE, QRIS_TEXT, [[{"text": "⬅️ KEMBALI", "callback_data": "batal_order", "style": "danger"}]])
+                        else:
+                            send_msg(chat_id, QRIS_TEXT + "\n\n[QRIS belum dipasang di folder bot]")
+                    elif data.startswith("admin_valid_") and chat_id == ADMIN_ID:
+                        target_user = int(data.split("_")[-1])
+                        send_msg(target_user, VALID_TEXT)
+                        send_msg(ADMIN_ID, f"✅ Orderan user {target_user} berhasil di-ACC! Pesan konfirmasi telah dikirim ke pelanggan.")
+                        user_sessions.pop(target_user, None)
+                    elif data.startswith("admin_tolak_") and chat_id == ADMIN_ID:
+                        target_user = int(data.split("_")[-1])
+                        send_msg(target_user, TOLAK_TEXT)
+                        send_msg(ADMIN_ID, f"❌ Orderan user {target_user} ditolak! Pelanggan diminta mengirim ulang bukti transfer.")
+        except Exception as e:
+            print("Loop Error:", e)
+            time.sleep(3)
+
+if __name__ == "__main__":
+    jalankan_bot
